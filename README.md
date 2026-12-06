@@ -74,7 +74,7 @@ A plain-language plan for schools, charities, NGOs and non-profits working acros
 - export to PDF or JSON.
 
 ## What AI Benar will not do
-It only makes **passive** checks: it reads what any visitor’s browser receives. It never probes servers, submits forms, guesses passwords or tests for break-ins. Testing a site’s defences needs the owner’s written permission and a qualified professional. Results are indicative and **not legal advice**.
+It only makes **passive** checks: it reads what any visitor’s browser receives. It never probes servers, submits forms, guesses passwords or tests for break-ins. Testing a site’s defences needs the owner’s written permission and a qualified professional. Results are indicative and **not legal advice**. AI Benar Advisory is not a law firm.
 
 ## Install for testing
 1. Open `chrome://extensions` and turn on **Developer mode**.
