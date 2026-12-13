@@ -136,6 +136,19 @@
   D.biometric = sentences.filter(s => /\b(facial recognition|face recognition|biometric)\b/i.test(s)).slice(0, 2).map(s => s.slice(0, 220));
   D.children = /\b(school|pupils|kids|children|child|kindergarten|preschool|nursery|primary|secondary|under 1[3-8]|youth|sekolah|anak|murid)\b/i.test(document.title + " " + bodyText.slice(0, 20000)) ? (bodyText.slice(0, 20000).match(/\b(school|pupils|kids|children|kindergarten|preschool|youth)\b/gi) || []).length : 0;
   D.aiImagesLabelled = /\b(ai-generated|generated (with|by) ai|image (created|made) (with|using) ai|synthetic (image|media))\b/i.test(bodyText);
+  /* Missing-checks pass (adapted from Cloudflare's security-audit skill method, MIT):
+     look for transparency safeguards that should exist but may be absent, and record
+     what this audit could not see so findings can carry a coverage ledger. */
+  const markingEls = document.querySelectorAll("[data-ai-generated],[data-ai-content],[data-synthetic-media]");
+  const markingMeta = [...document.querySelectorAll("meta")].filter(m => /ai[-_ ]?generated|synthetic|content[-_ ]?credentials|c2pa/i.test((m.getAttribute("name") || "") + " " + (m.getAttribute("property") || "") + " " + (m.getAttribute("content") || "")));
+  const jsonLdMarking = [...document.querySelectorAll("script[type='application/ld+json']")].some(s => /ai-generated|synthetic|trainedAlgorithmicMedia|c2pa/i.test(s.textContent || ""));
+  D.machineMarking = { elements: markingEls.length, meta: markingMeta.length, jsonLd: jsonLdMarking, present: markingEls.length > 0 || markingMeta.length > 0 || jsonLdMarking };
+  const ESCALATION = /\b(talk|speak|chat) (to|with) (a )?(person|human|agent|someone|member of (our|the) team)\b|\b(human|live) (agent|support|help)\b|\b(escalat\w+|hand ?(off|over)|transfer) (to|you to) (a )?(person|human|agent|team)\b|\bask for a person\b|\btype ["“]?person\b/i;
+  D.humanEscalation = ESCALATION.test(chatText) || ESCALATION.test(bodyText.slice(0, 60000));
+  D.imageCount = document.querySelectorAll("img,picture,video").length;
+  const frames = [...document.querySelectorAll("iframe")];
+  D.frames = { total: frames.length, crossOrigin: frames.filter(f => hostOf(f.src) && !sameSite(hostOf(f.src))).length };
+  D.bodyTextChars = bodyText.length;
   D.charity = /\b(charity|non-?profit|not-for-profit|ngo|foundation|donat\w+|volunteer|registered charity|social enterprise|yayasan)\b/i.test(document.title + " " + bodyText.slice(0, 15000));
   D.cookiesJs = document.cookie ? document.cookie.split(";").map(c => c.split("=")[0].trim()).filter(Boolean) : [];
   return D;

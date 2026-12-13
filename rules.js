@@ -88,6 +88,32 @@
     if (d.aiMentions > 2 && !d.aiLinks?.length) add({ id: "ai-policy", cat: "ai", status: "info", severity: "low", title: "Uses AI but has no AI statement", found: [`AI is mentioned ${d.aiMentions} times, but there’s no link to an AI policy or statement.`], why: "A short public AI statement builds trust and helps meet transparency duties.", fix: "Publish a page saying which AI tools you use, for what, who checks outputs, and how to raise concerns.", topics: ["ai_literacy", "transparency"] });
     if (d.aiImagesLabelled) add({ id: "ai-labels", cat: "ai", status: "pass", severity: "low", title: "AI-generated images are labelled", found: ["The page includes wording such as ‘AI-generated’."], topics: [] });
     add({ id: "ai-images-note", cat: "ai", status: "info", severity: "low", title: "Check your AI-generated images and videos", found: ["Images can’t be judged reliably from the page alone. If you publish AI-made images or video of real people, places or events, label them."], fix: "Add a visible “AI-generated” label to realistic synthetic images, video and audio. China and India also expect machine-readable labels in the file; Vietnam requires AI content to be identified, with the format still being set out in decrees.", topics: ["ai_deepfake", "ai_marking"] });
+    /* Missing-checks pass: safeguards that should exist but may be absent.
+       Adapted from Cloudflare's security-audit skill method (MIT): look for
+       checks that should exist but are missing, and report what was not covered. */
+    const aiPresent = (d.chat?.length || 0) > 0 || (d.aiCalls?.length || 0) > 0 || (d.aiMentions || 0) > 2;
+    if (d.machineMarking?.present) add({ id: "ai-marking-ok", cat: "ai", status: "pass", severity: "low", title: "Machine-readable AI marking found", found: [`Marking signals on this page: ${[d.machineMarking.elements && `${d.machineMarking.elements} element(s) with an AI-marking attribute`, d.machineMarking.meta && `${d.machineMarking.meta} meta tag(s)`, d.machineMarking.jsonLd && "structured data"].filter(Boolean).join(", ")}.`], topics: [] });
+    else if (aiPresent) add({ id: "ai-marking-missing", cat: "ai", status: "warn", severity: "medium", title: "No machine-readable marking of AI content found", confidence: "medium",
+      found: ["AI use was detected on this page, but no machine-readable marking was found: no data-ai-generated style attributes, no AI-marking meta tags and no marking in structured data.", "Marking inside image, audio or video files themselves (such as C2PA credentials) cannot be read from the page, so check your media files separately."],
+      why: "Since 2 December 2026, providers of generative AI systems already on the market must mark AI-generated content in a machine-readable way under EU AI Act Article 50(2). Visible labels alone do not meet that duty, and other jurisdictions, including China and India, also expect machine-readable labels.",
+      fix: "Mark AI-generated output in a machine-readable format, for example a data-ai-generated attribute on generated answers, C2PA credentials in media files, or marking in structured data, and keep the visible label for people.", topics: ["ai_marking"] });
+    if (d.chat?.length) {
+      if (d.humanEscalation) add({ id: "ai-escalation-ok", cat: "ai", status: "pass", severity: "low", title: "Chat offers a way to reach a person", found: ["Wording offering a human or a member of the team was found on this page."], topics: [] });
+      else add({ id: "ai-escalation-missing", cat: "ai", status: "warn", severity: "medium", title: "No clear way to reach a person from the chat", confidence: d.chatCrossOrigin ? "low" : "medium",
+        found: [`Chat found: ${d.chat.join(", ")}`, d.chatCrossOrigin ? "The chat runs inside another company’s frame, so its wording couldn’t be read. Open it and look for a way to reach a person." : "No wording offering a person, a human agent or an escalation was found in the chat or on the page."],
+        why: "People dealing with an AI assistant need a visible route to a human, especially when the assistant is wrong, the issue is sensitive, or someone is at risk. A disclosure line without an exit is only half a safeguard.",
+        fix: "Add a persistent option such as “Talk to a person”, offer it after the first exchange, and make sure sensitive topics (safety, harassment, money, health) route to a human with clear signposting.", topics: ["ai_disclosure"] });
+    }
+    /* Coverage ledger: what this audit checked, and what it could not see.
+       Findings marked high confidence are confirmed from page evidence;
+       medium and low confidence findings need validation by the site owner. */
+    const notChecked = [];
+    if (d.frames?.crossOrigin) notChecked.push(`${d.frames.crossOrigin} frame(s) from other companies run on this page. Their content, including chat wording inside them, could not be read.`);
+    if (d.imageCount) notChecked.push(`${d.imageCount} image, picture or video element(s) were counted but not judged. Whether media is AI-generated, and whether files carry C2PA credentials, cannot be settled from page code alone.`);
+    if (d.headerError) notChecked.push("Security headers could not be read, so header findings are incomplete.");
+    notChecked.push("Only this page was audited, in this browser, at this moment. Other pages, logged-in areas, mobile apps and server-side behaviour were not checked.");
+    notChecked.push("Findings with high confidence are confirmed from evidence on the page. Findings marked medium or low confidence need validation by the people who run the site.");
+    add({ id: "coverage-ledger", cat: "ai", status: "info", severity: "low", title: "What this audit could not check", found: [`Checked: ${(d.resources || []).length} loaded resources, ${(d.forms || []).length} form(s), ${d.scriptsScanned || 0} script(s) for exposed keys, consent banner, headers, cookies and AI signals.`, ...notChecked], topics: [] });
 
     /* ---------------- SECURITY ---------------- */
     const H = d.headers || {}, hdr = k => H[k] !== undefined;
@@ -144,6 +170,6 @@
     if (f.standards && STANDARDS[f.standards]) out.push({ law: "STD", name: "Security standards", refs: STANDARDS[f.standards], verify: false });
     return out;
   }
-  const RULESET = { id: "ai-benar-rules", version: "2026.11.23" }; // bump with any change to a rule, its wording or its severity
+  const RULESET = { id: "ai-benar-rules", version: "2026.12.13" }; // bump with any change to a rule, its wording or its severity
   globalThis.COMPLISCOPE_RULES = { audit, score, refsFor, RULESET };
 })();

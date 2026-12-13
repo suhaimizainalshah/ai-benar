@@ -23,6 +23,7 @@ Made by [AI Benar Advisory](https://suhaimizainalshah.github.io/AI-Benar-Advisor
 - Signs of **high-risk** uses in education, employment or essential services (Annex III, duties from 2 December 2027).
 - Signs of **banned** uses, such as emotion recognition of students or staff (Article 5(1)(f), banned since 2 February 2025).
 - Biometrics, missing AI statements, and labelling of AI-generated media.
+- A **missing-checks pass** for safeguards that should exist but may be absent: no machine-readable marking of AI content (**Article 50(2)**, for systems already on the market since 2 December 2026), and no clear way to reach a person from an AI chat. Every report ends with a **coverage ledger** stating what was checked and what could not be seen, so findings separate confirmed evidence from items needing validation. This pass adapts the method of Cloudflare's open-source security-audit skill (MIT): look for checks that should exist but are missing, and report coverage honestly. Only the method is used; no code is copied.
 
 ### Security basics
 HTTPS, insecure files on secure pages, six recommended security headers, server version disclosure, cookie security flags, outdated JavaScript libraries with known CVEs (from the retire.js vulnerability repository), **secret keys published in page code** (masked), scripts without integrity checks, insecure forms, and a security.txt contact.
