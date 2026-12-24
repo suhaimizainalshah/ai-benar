@@ -52,6 +52,11 @@
     if (d.banner?.present && !d.banner.visible && !firstVisit) add({ id: "banner-answered", cat: "privacy", status: "info", severity: "low", title: d.banner.cmp ? `Consent platform: ${d.banner.cmp}` : "Consent banner answered earlier", found: ["The banner isn’t showing, probably because a choice was already made on this browser."], fix: "Re-test as a new visitor to check the banner’s design and what loads before a choice.", topics: [] });
     if (!d.privacyLinks?.length) add({ id: "no-privacy-link", cat: "privacy", status: "fail", severity: "medium", title: "No privacy notice link found", found: ["No link with ‘privacy’ or ‘data protection’ in its text or address was found on this page."], why: "People must be able to find out who you are, what you collect, why, and their rights.", fix: "Link to your privacy notice from every page footer and from every form that collects personal data.", topics: ["transparency"] });
     else add({ id: "privacy-link", cat: "privacy", status: "pass", severity: "low", title: "Privacy notice is linked", found: d.privacyLinks.slice(0, 3).map(l => `${l.text || "link"}: ${l.href}`), topics: [] });
+    /* A word search of an English notice, so a gap is something to check, never a failure. */
+    const pn = d.privacyNotice;
+    if (pn?.readable && pn.missing.length) add({ id: "notice-gaps", cat: "privacy", status: "info", severity: "low", confidence: "low", only: ["EU_GDPR", "UK"], title: `Check your privacy notice covers ${pn.missing.length === 1 ? "one more item" : pn.missing.length + " more items"}`, found: [`Read ${pn.url}. No wording was found for:`, ...pn.missing],
+      why: "GDPR Article 13 and its UK version list what people must be told when you collect their data. This is a word search, so your notice may cover these in other words or on another page.", fix: "Read the notice against Article 13 and add anything that is missing.", topics: ["transparency"] });
+    else if (pn?.readable) add({ id: "notice-items", cat: "privacy", status: "info", severity: "low", confidence: "low", only: ["EU_GDPR", "UK"], title: "Privacy notice mentions six main GDPR items", found: [`Read ${pn.url}. Wording was found on contact, purposes, legal basis, how long data is kept, rights and complaints. This doesn’t check that what it says is right or complete.`], topics: [] });
     if (!d.emails?.length && !d.contactLinks?.length) add({ id: "no-contact", cat: "privacy", status: "warn", severity: "low", title: "No way to contact you about privacy on this page", found: ["No email address or contact link was found."], why: "People need a way to ask questions or use their rights.", fix: "Add a contact email (ideally for your data protection officer or privacy lead) to your privacy notice and footer.", topics: ["contact"], confidence: "medium" });
     const nonEU = [...new Set(tp.filter(t => t.country && !/^(EE|DE|FR|DK|CZ|IT|ES|PL|IE|NL|BE|AT|SE|FI|MT|BG|HR|CY|GR|HU|LV|LT|LU|PT|RO|SK|SI|IS|LI|NO|EU)/.test(t.country) && !/EU\)/.test(t.country) && !/\/EU/.test(t.country)).map(t => `${t.name} (${t.country})`))];
     if (nonEU.length) add({ id: "transfers", cat: "privacy", status: "warn", severity: "medium", title: "Personal data may go to companies in other countries", found: list(nonEU, 8),
@@ -76,8 +81,8 @@
     /* ---------------- AI ---------------- */
     if (d.chat?.length) {
       if (d.chatDisclosed) add({ id: "ai-chat-ok", cat: "ai", status: "pass", severity: "low", title: "Chat assistant mentions that it’s AI or a bot", found: [`Chat found: ${d.chat.join(", ")}`], topics: [] });
-      else add({ id: "ai-chat-disclosure", cat: "ai", status: d.chatCrossOrigin ? "warn" : "fail", severity: "high", title: d.chatCrossOrigin ? "Check the chat tells people they’re talking to AI" : "Chat doesn’t say it’s AI", found: [`Chat found: ${d.chat.join(", ")}`, d.chatCrossOrigin ? "The chat runs inside another company’s frame, so its wording couldn’t be read. Open it and look for a clear statement." : "No words like ‘AI’, ‘bot’ or ‘virtual assistant’ were found in the chat launcher or window."],
-        why: "Since 2 August 2026, people must be told when they’re interacting with an AI system, unless it’s obvious. Many chat tools now answer with AI by default.", fix: "Start every conversation with a short line such as: “Hi, I’m an AI assistant. A person can help if you ask.” Label the launcher ‘AI assistant’.", topics: ["ai_disclosure"], confidence: d.chatCrossOrigin ? "medium" : "high" });
+      else add({ id: "ai-chat-disclosure", cat: "ai", status: "warn", severity: "high", title: "If this chat uses AI, check it tells people", found: [`Chat found: ${d.chat.join(", ")}`, d.chatCrossOrigin ? "The chat runs inside another company’s frame, so its wording couldn’t be read. Open it and look for a clear statement." : "No words like ‘AI’, ‘bot’ or ‘virtual assistant’ were found in the chat launcher or window. The page can’t show whether people or AI answer it."],
+        why: "Since 2 August 2026, people must be told when they’re interacting with an AI system, unless it’s obvious. Many chat tools now answer with AI by default.", fix: "If only people answer, no AI notice is needed. If AI answers, start every conversation with a short line such as: “Hi, I’m an AI assistant. A person can help if you ask.” Label the launcher ‘AI assistant’.", topics: ["ai_disclosure"], confidence: d.chatCrossOrigin ? "low" : "medium" });
     }
     if (d.aiCalls?.length) add({ id: "ai-client", cat: "ai", status: "warn", severity: "high", title: "The page calls AI services directly from visitors’ browsers", found: d.aiCalls.map(a => `Requests to ${a}`),
       why: "Calling AI APIs from the browser usually means an API key is exposed, and visitors’ input goes straight to the provider. Attackers can reuse exposed keys and run up costs.", fix: "Move AI calls to your own server, keep keys there, add rate limits, and tell users their messages are processed by an AI provider.", topics: ["security", "transfers"], standards: "ai_client" });
@@ -123,7 +128,7 @@
     else {
       const missing = [];
       if (d.https && !hdr("strict-transport-security")) missing.push(["Strict-Transport-Security", "forces browsers to always use HTTPS", "medium"]);
-      if (!hdr("content-security-policy")) missing.push(["Content-Security-Policy", "limits which scripts can run, reducing the damage from cross-site scripting", "medium"]);
+      if (!hdr("content-security-policy") && !d.metaCsp) missing.push(["Content-Security-Policy", "limits which scripts can run, reducing the damage from cross-site scripting", "medium"]);
       if (!hdr("x-content-type-options")) missing.push(["X-Content-Type-Options: nosniff", "stops browsers guessing file types", "low"]);
       if (!hdr("x-frame-options") && !/frame-ancestors/i.test(H["content-security-policy"] || "")) missing.push(["X-Frame-Options or CSP frame-ancestors", "stops other sites framing yours for clickjacking", "medium"]);
       if (!hdr("referrer-policy")) missing.push(["Referrer-Policy", "limits how much of your page address is shared with other sites", "low"]);
@@ -131,6 +136,8 @@
       if (missing.length) add({ id: "headers", cat: "security", status: missing.some(m => m[2] === "medium") ? "warn" : "info", severity: missing.some(m => m[2] === "medium") ? "medium" : "low", title: `${missing.length} recommended security header${missing.length > 1 ? "s are" : " is"} missing`, found: missing.map(m => `${m[0]}: ${m[1]}`),
         why: "Security headers are free, quick protections against common attacks.", fix: "Add them in your web server, hosting or CDN settings. Most hosts (Cloudflare, Netlify, Vercel, WordPress plugins) have a simple switch.", topics: ["security"], standards: "headers" });
       else add({ id: "headers-ok", cat: "security", status: "pass", severity: "low", title: "Recommended security headers are set", found: ["HSTS, CSP, nosniff, framing protection, Referrer-Policy and Permissions-Policy were all found."], topics: [] });
+      const weak = globalThis.COMPLISCOPE_CHECKS.weakHeaders(H, d.metaCsp);
+      if (weak.length) add({ id: "headers-weak", cat: "security", status: "info", severity: "low", title: "Some security settings are present but weak", found: weak, why: "A setting that is switched off or very loose gives little protection.", fix: "Set Strict-Transport-Security to a long max-age, and use nonces or hashes in Content-Security-Policy instead of 'unsafe-inline'.", topics: ["security"], standards: "headers" });
       const leak = ["server", "x-powered-by", "x-aspnet-version", "x-generator"].filter(k => H[k] && /\d/.test(H[k])).map(k => `${k}: ${H[k]}`);
       if (leak.length) add({ id: "version-leak", cat: "security", status: "info", severity: "low", title: "Server software versions are public", found: leak, why: "Version numbers help attackers look up known weaknesses.", fix: "Hide version numbers in your server settings, and keep the software updated.", topics: [], standards: "disclosure" });
     }
@@ -170,6 +177,6 @@
     if (f.standards && STANDARDS[f.standards]) out.push({ law: "STD", name: "Security standards", refs: STANDARDS[f.standards], verify: false });
     return out;
   }
-  const RULESET = { id: "ai-benar-rules", version: "2026.12.13" }; // bump with any change to a rule, its wording or its severity
+  const RULESET = { id: "ai-benar-rules", version: "2026.12.24" }; // bump with any change to a rule, its wording or its severity
   globalThis.COMPLISCOPE_RULES = { audit, score, refsFor, RULESET };
 })();

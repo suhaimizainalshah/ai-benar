@@ -21,7 +21,7 @@ let lastId = 0;
 async function audit(tab, mode = "current") {
   if (tab?.id && !tab.url) { try { const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => location.href }); tab = { ...tab, url: result }; } catch {} } // the address can be hidden: ask the page
   if (!/^https?:/.test(tab?.url || "")) throw new Error("AI Benar can only audit websites (http or https pages).");
-  const [{ result: data }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["trackers.js", "collect.js"] });
+  const [{ result: data }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["trackers.js", "checks.js", "collect.js"] });
   if (!data) throw new Error("The page didn’t respond. Reload it and try again.");
   try { const [{ result: p }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: "MAIN", func: probe }); data.libs = p.libs; data.tcf = p.tcf; data.gpp = p.gpp; if (p.chatGlobals.length) data.chat = [...new Set([...(data.chat || []).filter(c => c !== "Chat widget"), ...p.chatGlobals])]; } catch { data.libs = []; }
   for (const r of data.resources) for (const [re, name] of URL_LIBS) { const m = r.url.match(re); if (m && !data.libs.some(l => l.name === name)) data.libs.push({ name, version: m[1], fromUrl: true }); }

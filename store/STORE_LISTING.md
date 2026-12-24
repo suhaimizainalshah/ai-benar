@@ -11,6 +11,7 @@ AI Benar checks what a website does in your browser and explains, in plain langu
 
 PRIVACY AND COOKIES
 • Tracking that starts before visitors agree, consent banners without a Reject button, pre-ticked boxes
+• GDPR items your English privacy notice may not mention
 • Missing privacy notices, personal data leaking to third parties, data sent abroad
 • Sensitive data in forms, marketing boxes ticked by default, tracking on sites for children
 

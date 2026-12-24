@@ -11,7 +11,9 @@ Made by [AI Benar Advisory](https://suhaimizainalshah.github.io/AI-Benar-Advisor
 ### Privacy and cookies
 - Tracking, advertising and session-recording tools that load **before consent**, and tracking cookies already set.
 - Consent banners: missing banner, **no Reject button on the first screen**, Reject much smaller than Accept, pre-ticked options.
+- Consent banners drawn inside a shadow root (a sealed part of the page some consent tools use), and banner buttons in Malay, Indonesian, Vietnamese, Thai, Arabic, Korean, Chinese and Japanese as well as English and other European languages.
 - Missing privacy notice link, no way to contact you about privacy.
+- **Privacy notice check:** reads the site's own English privacy notice once and lists items from [GDPR Article 13](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng) and its [UK version](https://www.legislation.gov.uk/eur/2016/679/article/13) it found no wording for. It is a word search, so it shows as something to check and never changes the score.
 - Personal details (such as email addresses) leaking to third parties in web addresses.
 - Data sent to companies in other countries, Google Fonts loaded from Google, embedded videos and maps before consent.
 - Forms asking for sensitive data (national ID, health, religion), pre-ticked marketing boxes, forms without a privacy link, forms sending data to another company.
@@ -26,7 +28,7 @@ Made by [AI Benar Advisory](https://suhaimizainalshah.github.io/AI-Benar-Advisor
 - A **missing-checks pass** for safeguards that should exist but may be absent: no machine-readable marking of AI content (**Article 50(2)**, for systems already on the market since 2 December 2026), and no clear way to reach a person from an AI chat. Every report ends with a **coverage ledger** stating what was checked and what could not be seen, so findings separate confirmed evidence from items needing validation. This pass adapts the method of Cloudflare's open-source security-audit skill (MIT): look for checks that should exist but are missing, and report coverage honestly. Only the method is used; no code is copied.
 
 ### Security basics
-HTTPS, insecure files on secure pages, six recommended security headers, server version disclosure, cookie security flags, outdated JavaScript libraries with known CVEs (from the retire.js vulnerability repository), **secret keys published in page code** (masked), scripts without integrity checks, insecure forms, and a security.txt contact.
+HTTPS, insecure files on secure pages, six recommended security headers, weak settings such as HSTS switched off, server version disclosure, cookie security flags, outdated JavaScript libraries with known CVEs (from the retire.js vulnerability repository), **secret keys published in page code** (masked), scripts without integrity checks, insecure forms, and a security.txt contact.
 
 ### Accessibility
 Runs **axe-core**, the open-source accessibility engine, on the page and reports barriers that can be found automatically against **WCAG 2.x A and AA** (such as missing image descriptions, unlabelled form fields, buttons without names and low contrast), with the success criterion for each. Findings map to the **European Accessibility Act** (Directive (EU) 2019/882, applying to many consumer services since 28 June 2025), the **Web Accessibility Directive**, the **UK Equality Act 2010** and public sector accessibility regulations, and the **ADA** in the United States. Automated checks find only some problems, so AI Benar also recommends testing with a keyboard, a screen reader and real users.
@@ -84,8 +86,11 @@ It only makes **passive** checks: it reads what any visitor’s browser receives
 
 Works in Chrome 116 or later and other Chromium browsers. Shortcuts: **Alt+Shift+K** opens AI Benar, **Alt+Shift+U** audits the current site.
 
+## Tests
+`node --test 'tests/*.test.js'` (Node 22 or later, nothing to install) checks site matching, consent words, the privacy notice check and the rules that use them.
+
 ## Publish on the Chrome Web Store
-Zip the extension files into `ai-benar-extension.zip` and upload it, copy the text from `store/STORE_LISTING.md`, add the screenshots in `store/`, and use `https://github.com/suhaimizainalshah/ai-benar/blob/main/PRIVACY.md` as the privacy policy URL.
+Zip the extension files (leave out `tests/` and `store/`) into `ai-benar-extension.zip` and upload it, copy the text from `store/STORE_LISTING.md`, add the screenshots in `store/`, and use `https://github.com/suhaimizainalshah/ai-benar/blob/main/PRIVACY.md` as the privacy policy URL.
 
 ## Files
 ```
@@ -93,6 +98,7 @@ manifest.json   Manifest V3 settings
 background.js   runs audits, reads cookies, re-tests as a new visitor, stores results
 collect.js      passive page collector
 trackers.js     known third parties (analytics, ads, session recording, chat, AI, consent tools)
+checks.js       small tested checks shared by the collector and rules (site matching, consent words, notice items)
 rules.js        findings, severity, fixes and scoring
 laws.js         law catalogue: sections by topic for each jurisdiction
 atlas.js        AI and data security atlas (dated country profiles)

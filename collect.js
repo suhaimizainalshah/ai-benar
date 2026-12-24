@@ -2,15 +2,9 @@
    the resources it has loaded, its own response headers, its readable cookies and its public
    security.txt file. It does not probe, submit forms, or attack anything. */
 (async () => {
-  const TR = globalThis.COMPLISCOPE_TRACKERS;
+  const TR = globalThis.COMPLISCOPE_TRACKERS, CK = globalThis.COMPLISCOPE_CHECKS, regDomain = CK.regDomain;
   const here = location.hostname.replace(/^www\./, "");
   const sameSite = h => regDomain(h) === regDomain(here);
-  // Registrable domain: "evil.co.uk" and "bank.co.uk" are different sites,
-  // as are "a.github.io" and "b.github.io". A small public-suffix list
-  // covers the common two-level cases; everything else compares the last
-  // two labels.
-  const TWO_LEVEL = new Set(["co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.jp", "co.kr", "com.br", "com.sg", "com.hk", "co.nz", "com.mx", "github.io", "gitlab.io", "netlify.app", "vercel.app", "herokuapp.com", "s3.amazonaws.com"]);
-  const regDomain = h => { const p = h.replace(/^www\./, "").split("."); if (p.length <= 2) return p.join("."); const last2 = p.slice(-2).join("."); return TWO_LEVEL.has(last2) ? p.slice(-3).join(".") : last2; };
   const vis = e => { if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 4 && r.height > 4 && cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > .05; };
   const txt = e => (e?.innerText || e?.textContent || "").replace(/\s+/g, " ").trim();
   const abs = u => { try { return new URL(u, location.href).href; } catch { return ""; } };
@@ -24,16 +18,21 @@
   D.thirdParties = {}; for (const r of D.resources) { const h = hostOf(r.url); if (!h || sameSite(h)) continue; const m = TR.match(r.url); const key = m ? m.name : h; (D.thirdParties[key] ||= { host: h, ...(m || { name: h, company: "", cat: "unknown", country: "", tracking: false }), count: 0, sample: r.url }).count++; }
 
   /* consent banner */
-  const ACCEPT = /\b(accept|agree|allow( all)?|i agree|got it|ok(ay)?|continue|understand|yes,? i|setuju|terima|akzeptieren|accepter|aceptar|aceitar|accetta|zustimmen|alle akzeptieren)\b/i;
-  const REJECT = /\b(reject|decline|deny|refuse|disagree|no,? thanks|necessary only|only necessary|essential only|only essential|strictly necessary only|do not accept|don.?t accept|continue without|tolak|ablehnen|refuser|rechazar|rejeitar|rifiuta|nur notwendige)\b/i;
-  const SETTINGS = /\b(settings|preferences|manage|customi[sz]e|options|choices|more info|learn more|details|einstellungen|paramètres|configurar|personali[sz]za)\b/i;
-  const COOKIE_WORDS = /\b(cookies?|consent|tracking|personal data|privacy|gdpr|pdpa|datenschutz|kuki|persetujuan)\b/i;
-  const cands = [...document.querySelectorAll("body *")].filter(e => {
-    if (e.children.length > 80) return false; const s = (e.id + " " + e.className).toString();
+  const { accept: ACCEPT, reject: REJECT, settings: SETTINGS, cookie: COOKIE_WORDS } = CK.WORDS;
+  /* Several consent tools draw their banner inside a shadow root, which querySelectorAll
+     can't see into. chrome.dom opens it without any permission; .shadowRoot is the fallback. */
+  const shadowOf = e => { try { return chrome.dom.openOrClosedShadowRoot(e); } catch { return e.shadowRoot || null; } };
+  const CONSENT_NAME = /cookie|consent|gdpr|cmp|onetrust|cookiebot|usercentrics|didomi|privacy-banner|cc-window|cky-|cmplz/i;
+  const nameOf = e => (e.id + " " + (e.getAttribute("class") || "") + " " + e.tagName);
+  const shadowEls = [], shadowNamed = new Set();
+  const openShadows = (els, depth, named) => { for (const e of els) { const r = shadowOf(e); if (!r) continue; const n = named || CONSENT_NAME.test(nameOf(e)), inner = [...r.querySelectorAll("*")]; if (shadowEls.length + inner.length > 5000) return; inner.forEach(x => { shadowEls.push(x); if (n) shadowNamed.add(x); }); if (depth < 3) openShadows(inner, depth + 1, n); } };
+  openShadows(document.querySelectorAll("body, body *"), 0, false);
+  const cands = [...document.querySelectorAll("body *"), ...shadowEls].filter(e => {
+    if (e.children.length > 80 || e.tagName === "STYLE" || e.tagName === "SCRIPT") return false; const s = (e.id + " " + e.className).toString();
     // Cheap tests first: only elements whose id/class or role looks like a
     // consent banner get a style read. getComputedStyle on every element
     // of a large page forces layout thousands of times.
-    const named = /cookie|consent|gdpr|cmp|onetrust|cookiebot|usercentrics|didomi|privacy-banner|cc-window|cky-|cmplz/i.test(s);
+    const named = CONSENT_NAME.test(s) || shadowNamed.has(e);
     const dialog = e.tagName === "DIALOG" || e.getAttribute("role") === "dialog" || e.getAttribute("aria-modal") === "true";
     if (!named && !dialog) return false;
     const cs = getComputedStyle(e); const floaty = cs.position === "fixed" || cs.position === "sticky" || dialog;
@@ -58,7 +57,7 @@
   /* links and contact */
   const links = [...document.querySelectorAll("a[href]")].map(a => ({ text: txt(a).slice(0, 80), href: abs(a.getAttribute("href")) }));
   const L = re => links.filter(l => re.test(l.text) || re.test(l.href)).slice(0, 5);
-  D.privacyLinks = L(/privacy|data protection|privasi|datenschutz|confidentialit|privacidad|privacidade|privacy notice/i);
+  D.privacyLinks = L(CK.WORDS.privacyLink);
   D.cookieLinks = L(/cookie/i); D.termsLinks = L(/terms|conditions|syarat/i); D.aiLinks = L(/\b(ai|artificial intelligence)\b.*(policy|statement|use|transparen)|responsible ai|use of ai/i);
   D.doNotSell = L(/do not sell|do not share|your privacy choices|opt.?out of (sale|sharing)/i).length > 0;
   const bodyText = (document.body?.innerText || "").slice(0, 400000);
@@ -67,7 +66,7 @@
   D.contactLinks = L(/contact|hubungi|kontak/i);
 
   /* forms */
-  const SENS = [[/nric|\bfin\b|national id|identity (card|number)|\bic (no|number)|mykad|\bnik\b|aadhaar|passport|social security|\bssn\b|tax (id|number)/i, "national ID or passport number"], [/date.?of.?birth|\bdob\b|birth.?date/i, "date of birth"], [/health|medical|diagnos|disab|allerg|medication/i, "health information"], [/religio|faith|ethnic|race|caste/i, "religion or ethnicity"], [/sexual|gender identity/i, "sexual orientation or gender identity"], [/salary|income|bank account|iban|card number|cvv/i, "financial details"]];
+  const SENS = [[/nric|\bfin\b|national id|identity (card|number)|\bic (no|number)|mykad|\bnik\b|aadhaar|passport|social security|\bssn\b|tax (id|number)|kad pengenalan|no\.? ?kp\b|kartu tanda penduduk|\bktp\b|pasport|paspor/i, "national ID or passport number"], [/date.?of.?birth|\bdob\b|birth.?date|tarikh.?lahir|tanggal.?lahir|ngày sinh/i, "date of birth"], [/health|medical|diagnos|disab|allerg|medication|kesihatan|kesehatan|penyakit|alahan/i, "health information"], [/religio|faith|ethnic|(?<![a-z])race(?![a-z])|caste|\b(agama|bangsa|kaum|etnik|etnis)\b/i, "religion or ethnicity"], [/sexual|gender identity/i, "sexual orientation or gender identity"], [/salary|income|bank account|iban|card number|cvv|\bgaji\b|pendapatan|nombor akaun|nomor rekening/i, "financial details"]];
   D.forms = [...document.querySelectorAll("form")].filter(vis).slice(0, 20).map(f => {
     const fields = [...f.querySelectorAll("input,select,textarea")].filter(i => i.type !== "hidden" && i.type !== "submit" && i.type !== "button").map(i => { const lab = (i.labels?.[0] ? txt(i.labels[0]) : "") || i.getAttribute("aria-label") || i.placeholder || ""; return { name: i.name || i.id || "", type: i.type || i.tagName.toLowerCase(), label: lab.slice(0, 60), auto: i.autocomplete || "" }; });
     const action = abs(f.getAttribute("action") || location.href), ah = hostOf(action);
@@ -87,6 +86,22 @@
   D.piiInUrls = [];
   for (const r of D.resources) { const h = hostOf(r.url); if (!h || sameSite(h)) continue; let u; try { u = new URL(r.url); } catch { continue; } let q; try { q = decodeURIComponent(u.search + u.hash); } catch { continue; }
     if (/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(q) || [...u.searchParams.keys()].some(k => /^(e?mail|email_address|phone|tel|first_?name|last_?name|fullname|ic|nric|dob)$/i.test(k))) D.piiInUrls.push({ host: h, sample: r.url.replace(/([\w.+-]+)@([\w-]+\.[a-z.]{2,})/gi, "•••@$2").slice(0, 160) }); if (D.piiInUrls.length > 10) break; }
+
+  D.metaCsp = [...document.querySelectorAll("meta[http-equiv]")].filter(m => /^content-security-policy$/i.test(m.httpEquiv)).map(m => m.content).join("; ").slice(0, 4000);
+  /* the site's own privacy notice, if it is linked on the same address: read once, like any visitor */
+  const isNotice = l => { try { const u = new URL(l.href); return u.origin === location.origin && !/\.(pdf|docx?|zip)$/i.test(u.pathname) && (/privacy[-_ ]*(policy|notice|statement|information)|privacy\/?$/i.test(u.pathname) || /^(our |the )?(website )?(privacy|data protection)( and cookies?| & cookies?)?( policy| notice| statement)?$/i.test(l.text)); } catch { return false; } };
+  const notice = D.privacyLinks.find(isNotice);
+  if (notice) {
+    try {
+      const u = new URL(notice.href); let text = "";
+      if (u.pathname === location.pathname && u.search === location.search) text = bodyText;
+      else {
+        const r = await fetch(u.origin + u.pathname + u.search, { credentials: "omit", redirect: "follow", signal: AbortSignal.timeout(8000) });
+        if (r.ok && /html/i.test(r.headers.get("content-type") || "")) { const doc = new DOMParser().parseFromString((await r.text()).slice(0, 2000000), "text/html"); doc.querySelectorAll("script,style,noscript,template,nav,header,footer").forEach(e => e.remove()); doc.querySelectorAll("p,li,h1,h2,h3,h4,td,th,div,br").forEach(e => e.append(" ")); text = doc.body?.textContent || ""; }
+      }
+      D.privacyNotice = { url: u.origin + u.pathname, ...CK.readNotice(text) };
+    } catch { D.privacyNotice = { url: notice.href.split(/[?#]/)[0], readable: false, reason: "fetch" }; }
+  }
 
   /* response headers and security.txt (same-site, public) */
   D.headers = {}; D.headerError = "";
